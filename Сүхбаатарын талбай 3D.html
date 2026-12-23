@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="mn"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Сүхбаатарын талбай 3D</title>
+<meta name="claude:search" content="Улаанбаатарын Сүхбаатарын талбайн хялбаршуулсан 3D загвар. Эргүүлж, томруулж, барилга бүр рүү очиж үзнэ. Өдөр, шөнө, цастай горимтой.">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,sans-serif;background:#9cc4e8}
+canvas{display:block;touch-action:none}
+.p{position:fixed;background:rgba(15,25,40,.75);color:#fff;border-radius:10px}
+#head{left:10px;top:10px;padding:8px 12px;font-size:12px;max-width:60%}
+#head b{display:block;font-size:16px}
+#mode{right:10px;top:10px;background:none;display:flex;flex-direction:column;gap:6px}
+button{font:inherit;font-size:13px;border:0;border-radius:8px;padding:7px 11px;background:rgba(15,25,40,.75);color:#fff;cursor:pointer;white-space:nowrap}
+button[aria-pressed=true]{background:#d99a1c;color:#111}
+#nav{position:fixed;left:0;right:0;bottom:10px;display:flex;gap:6px;overflow-x:auto;padding:0 10px}
+.lb{position:fixed;transform:translate(-50%,-100%);font-size:11px;padding:3px 7px;pointer-events:none;white-space:nowrap}
+</style></head><body>
+<div id="head" class="p"><b>Сүхбаатарын талбай</b>Чирж эргүүлнэ · гүйлгэж/чимхэж томруулна<br>Хялбаршуулсан загвар, бодит хэмжээс биш</div>
+<div id="mode" class="p"><button id="night" aria-pressed="false">Шөнө</button><button id="snow" aria-pressed="true">Цас</button><button id="names" aria-pressed="true">Нэрс</button></div>
+<div id="nav"></div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+const R=new THREE.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,2));R.shadowMap.enabled=true;document.body.prepend(R.domElement);
+const S=new THREE.Scene(),C=new THREE.PerspectiveCamera(45,1,1,2000),O=new OrbitControls(C,R.domElement);
+O.enableDamping=true;O.maxPolarAngle=1.48;O.minDistance=20;O.maxDistance=520;
+const hemi=new THREE.HemisphereLight(0xdfefff,0x8a8478,1.5),sun=new THREE.DirectionalLight(0xfff0d8,2);
+sun.position.set(80,150,120);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-190,right:190,top:190,bottom:-190,far:500});sun.shadow.bias=-.0005;S.add(hemi,sun);
+const M={},mat=c=>M[c]??=new THREE.MeshLambertMaterial({color:c});
+const glow=new THREE.MeshLambertMaterial({color:0x34495e,emissive:0x000000});
+function mesh(g,m,x,y,z,p=S){const o=new THREE.Mesh(g,typeof m=='number'?mat(m):m);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;p.add(o);return o}
+const box=(w,h,d,c,x,y,z,p)=>mesh(new THREE.BoxGeometry(w,h,d),c,x,y+h/2,z,p);
+const cyl=(a,b,h,c,x,y,z,p,n=12)=>mesh(new THREE.CylinderGeometry(a,b,h,n),c,x,y+h/2,z,p);
+const ball=(r,c,x,y,z,p)=>mesh(new THREE.SphereGeometry(r,10,8),c,x,y,z,p);
+// газар, зам
+const ground=box(600,1,600,0xe9eef3,0,-1.3,0);
+box(130,.4,150,0xb9b6ae,0,-.3,0);
+for(let x=-60;x<=60;x+=10)box(.25,.05,148,0x9d9a93,x,.1,0);
+for(let z=-70;z<=70;z+=10)box(128,.05,.25,0x9d9a93,0,.1,z);
+box(600,.2,22,0x45484d,0,-.3,90);
+for(let x=-290;x<300;x+=12)box(5,.05,.5,0xf4f4f4,x,-.1,90);
+for(const x of[-76,76])box(10,.2,220,0x55585d,x,-.3,-30);
+const cars=[];for(let i=0;i<22;i++){const g=new THREE.Group(),d=i%2?1:-1;box(6,1.8,3,[0xc0392b,0xf5f5f5,0x2c3e50,0x2e86c1,0xf1c40f][i%5],0,.6,0,g);box(3.4,1.5,2.8,glow,-.3,2.4,0,g);g.position.set(-280+i*26,0,90+d*5);S.add(g);cars.push([g,d*(.25+(i%3)*.04)])}
+// цонх, багана
+function windows(g,w,h,d,rows){const cols=Math.floor(w/4);for(let r=0;r<rows;r++)for(let i=0;i<cols;i++){const x=(i-(cols-1)/2)*4;box(1.8,h/rows*.55,.3,glow,x,2+r*(h-2)/rows,d/2+.05,g)}}
+function columns(g,n,gap,h,z,y,c=0xf7f3e8){for(let i=0;i<n;i++)cyl(.8,.9,h,c,(i-(n-1)/2)*gap,y,z,g)}
+function group(x,z,ry=0){const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=ry;S.add(g);return g}
+function pediment(g,w,h,d,c,y,z){const s=new THREE.Shape();s.moveTo(-w/2,0);s.lineTo(w/2,0);s.lineTo(0,h);mesh(new THREE.ExtrudeGeometry(s,{depth:d,bevelEnabled:false}),c,0,y,z-d/2,g)}
+// Төрийн ордон
+const gov=group(0,-95);
+box(150,22,24,0xd9d6cf,0,0,0,gov);box(152,1.5,26,0xbdb8ae,0,22,0,gov);
+for(const s of[-1,1]){const w=new THREE.Group();w.position.x=s*47;gov.add(w);windows(w,52,21,24,4)}
+box(40,28,26,0xe4e1da,0,0,0,gov);
+const glass=cyl(9,11,9,0x5d8fb3,0,28,-4,gov,24);mesh(new THREE.SphereGeometry(9,24,10,0,7,0,1.57),0x86b6d6,0,37,-4,gov);
+box(150,3,14,0xc9c4b9,0,0,18,gov);
+columns(gov,30,4.8,16,20,3);box(146,2,10,0xefebe0,0,19,18,gov);
+box(30,23,6,0xefebe0,0,0,15,gov);box(34,2.5,12,0xf7f3e8,0,23,18,gov);columns(gov,6,6,20,23,3);
+for(let i=0;i<5;i++)box(36-i,.6,3,0xaaa59b,0,i*.6,31-i*1.4,gov);
+function seated(g,x,y,z,k){const s=new THREE.Group();s.position.set(x,y,z);s.scale.setScalar(k);g.add(s);const c=0x6b5a3a;box(7,2,5,c,0,0,0,s);box(6,6,1.2,c,0,2,-1.8,s);box(4,4,3,c,0,3,0,s);ball(1.4,c,0,8.4,0,s);cyl(0,1.2,1.3,c,0,9.2,0,s);for(const d of[-1,1]){box(1.3,3,1.6,c,d*1.3,1,2,s);box(1,3,1.4,c,d*2.6,3.5,.6,s)}}
+seated(gov,0,3,23,1.25);seated(gov,-68,3,21,.8);seated(gov,68,3,21,.8);
+function flag(g,x,z,h){cyl(.15,.2,h,0xdddddd,x,0,z,g);box(1.6,3,.15,0xc4272f,x+1,h-3,z,g);box(1.6,3,.15,0x015197,x+2.6,h-3,z,g);box(1.6,3,.15,0xc4272f,x+4.2,h-3,z,g)}
+for(const x of[-30,-24,24,30])flag(gov,x,36,16);
+// Сүхбаатарын хөшөө
+const st=group(0,0),br=0x4a4436;
+box(20,1,20,0x8f8a82,0,0,0,st);box(14,1,14,0x9b968d,0,1,0,st);box(7,9,11,0xa8574a,0,2,0,st);box(8,.8,12,0x8f4a40,0,11,0,st);
+const h=new THREE.Group();h.position.y=11.8;h.scale.setScalar(1.25);st.add(h);
+mesh(new THREE.CapsuleGeometry(1.4,3.4,4,10),br,0,4,0,h).rotation.x=1.45;
+for(const [x,z,a] of[[-.8,-1.9,0],[.8,-1.9,0],[-.8,1.9,0],[.8,1.9,-.9]]){const l=cyl(.3,.4,3.6,br,x,0,z,h);l.rotation.x=a;if(a)l.position.set(x,2.5,3)}
+const neck=cyl(.5,.9,2.8,br,0,4.3,2.4,h);neck.rotation.x=.55;box(.9,1,2,br,0,6.4,3.4,h).rotation.x=.4;
+mesh(new THREE.ConeGeometry(.5,3.5,8),br,0,3.4,-3.3,h).rotation.x=.7;
+box(1.3,2.4,1,br,0,5,-.2,h);ball(.65,br,0,8,-.2,h);cyl(0,.6,.8,br,0,8.4,-.2,h);
+const arm=box(.4,2.6,.4,br,1,6.6,.4,h);arm.rotation.set(.9,0,-.4);
+for(let i=0;i<24;i++){const a=i/24*Math.PI*2;cyl(.2,.2,1.2,0x333333,Math.cos(a)*14,0,Math.sin(a)*14)}
+// Соёлын төв өргөө (зүүн хойд)
+const cul=group(92,-35,-Math.PI/2);
+box(56,20,22,0xe8e2d4,0,0,0,cul);box(58,1.5,24,0xc9b98f,0,20,0,cul);windows(cul,54,19,22,3);columns(cul,10,4,14,13,1,0xfaf6ea);box(40,2,6,0xfaf6ea,0,15,13,cul);
+// Дуурь бүжгийн эрдмийн театр (зүүн урд)
+const op=group(92,35,-Math.PI/2);
+box(44,18,24,0xd98a78,0,0,0,op);box(46,1.5,26,0xf5efe4,0,18,0,op);windows(op,42,17,24,2);
+box(28,2,8,0xf5efe4,0,0,15,op);columns(op,8,3.6,14,17,2);box(29,2,7,0xf5efe4,0,16,15.5,op);pediment(op,29,7,7,0xf5efe4,18,15.5);
+// Нийслэлийн захиргаа (баруун хойд)
+const city=group(-92,-42,Math.PI/2);
+box(48,17,20,0xd9d2c3,0,0,0,city);box(50,1.5,22,0x9c8f7a,0,17,0,city);windows(city,46,16,20,3);box(14,23,22,0xe6e0d2,0,0,0,city);columns(city,4,3,13,12,1);flag(city,0,6,31);
+// Хөрөнгийн бирж (баруун)
+const ex=group(-92,7,Math.PI/2);
+box(32,16,22,0xe3a39a,0,0,0,ex);box(34,1.5,24,0xf7f3e8,0,16,0,ex);windows(ex,30,15,22,2);columns(ex,6,3.6,12,13,1);box(22,2,5,0xf7f3e8,0,13,13,ex);pediment(ex,22,5,5,0xf7f3e8,15,13);
+// Төв шуудан (баруун урд)
+const post=group(-92,52,Math.PI/2);
+box(36,14,20,0xcfc6b4,0,0,0,post);box(38,1.5,22,0x8d8170,0,14,0,post);windows(post,34,13,20,3);
+// өндөр барилгууд
+function tower(x,z,w,hh,d,c){const g=group(x,z);box(w,hh,d,c,0,0,0,g);for(let y=4;y<hh;y+=4)box(w+.2,1.3,d+.2,glow,0,y,0,g)}
+tower(130,0,22,70,18,0x6f97b5);tower(-135,-40,20,42,18,0xb7bcc2);tower(-130,35,24,30,20,0xc9b7a0);tower(-60,135,40,28,20,0xbfc3c9);tower(0,140,44,22,20,0xd2c2ad);
+// Blue Sky цамхаг
+const bs=new THREE.Shape();bs.moveTo(-13,0);bs.lineTo(13,0);bs.lineTo(13,45);bs.quadraticCurveTo(8,95,-13,105);
+const blue=new THREE.MeshPhongMaterial({color:0x1f6fb8,shininess:90,emissive:0x000000});
+mesh(new THREE.ExtrudeGeometry(bs,{depth:14,bevelEnabled:false}),blue,130,0,135);
+// уулс (Богд уул урд)
+for(let i=0;i<22;i++){const a=i/22*Math.PI*2,r=360+(i%3)*30,hh=(Math.sin(a)>.5?80:40)+(i*17)%25;mesh(new THREE.ConeGeometry(90,hh,7),0xa9b6bd,Math.cos(a)*r,hh/2-2,Math.sin(a)*r).castShadow=false}
+// мод, гэрэл
+function pine(x,z){cyl(.4,.5,1.5,0x6b4a2f,x,0,z);mesh(new THREE.ConeGeometry(2.4,6,8),0x2f5d47,x,4.3,z)}
+for(let z=-55;z<=65;z+=10)for(const x of[-60,60])pine(x,z);
+const lamp=new THREE.MeshLambertMaterial({color:0xfff3c4});
+for(let z=-50;z<=60;z+=22)for(const x of[-48,48]){cyl(.2,.3,8,0x333840,x,0,z);ball(.8,lamp,x,8.4,z)}
+// шинэ жилийн гацуур
+const tree=group(0,42);
+for(let i=0;i<5;i++)mesh(new THREE.ConeGeometry(9-i*1.5,7,16),0x1f6b45,0,4+i*3.6,0,tree);
+const bulbs=[0xff4d4d,0xffd23f,0x4dc3ff].map(c=>new THREE.MeshBasicMaterial({color:c}));
+for(let i=0;i<110;i++){const t=i/110,y=1+t*20,r=9*(1-t)+.6,a=i*2.4;mesh(new THREE.SphereGeometry(.38,6,5),bulbs[i%3],Math.cos(a)*r,y,Math.sin(a)*r,tree)}
+mesh(new THREE.OctahedronGeometry(1.6),bulbs[1],0,23,0,tree);
+// хүмүүс
+for(let i=0;i<90;i++){const x=((i*47)%104)-52,z=((i*71)%126)-60;if(Math.hypot(x,z)<18||Math.hypot(x,z-42)<12)continue;cyl(.35,.55,1.8,[0x8e2c2c,0x274b7a,0x333333,0x7a5c3a][i%4],x,0,z);ball(.4,0xe8b98f,x,2.2,z)}
+// цас
+const n=2500,pos=new Float32Array(n*3);for(let i=0;i<n;i++)pos.set([Math.random()*400-200,Math.random()*120,Math.random()*400-200],i*3);
+const fg=new THREE.BufferGeometry();fg.setAttribute('position',new THREE.BufferAttribute(pos,3));
+const snow=new THREE.Points(fg,new THREE.PointsMaterial({color:0xffffff,size:.7}));S.add(snow);
+function sky(night){S.background=new THREE.Color(night?0x0b1630:0x9cc4e8);S.fog=new THREE.Fog(S.background,350,900);hemi.intensity=night?.45:1.5;sun.intensity=night?.25:2;glow.emissive.set(night?0xffc766:0);glow.color.set(night?0x443322:0x34495e);lamp.emissive.set(night?0xffdd88:0);blue.emissive.set(night?0x0a2a55:0)}
+sky(false);
+// камер, нэрс
+const views=[['Бүх талбай',null,[0,0,-10],[15,140,220]],['Төрийн ордон',[0,42,-95],[0,12,-80],[25,35,0]],['Сүхбаатарын хөшөө',[0,26,0],[0,12,0],[22,18,34]],['Соёлын төв өргөө',[92,25,-35],[85,10,-35],[20,30,-5]],['Дуурийн театр',[92,28,35],[80,10,35],[22,22,40]],['Хөрөнгийн бирж',[-92,24,7],[-82,9,7],[-28,22,7]],['Нийслэлийн захиргаа',[-92,34,-42],[-85,11,-42],[-30,28,-20]],['Төв шуудан',[-92,19,52],[-85,8,52],[-30,30,55]],['Blue Sky цамхаг',[130,108,142],[130,45,135],[-70,50,70]],['Гацуур мод',[0,27,42],[0,11,42],[20,30,90]]];
+let fly=null;const labels=[];
+function go(t,p,now){const k=innerWidth<innerHeight?1.6:1,T=new THREE.Vector3(...t),P=new THREE.Vector3(...p).sub(T).multiplyScalar(k).add(T);if(now||matchMedia('(prefers-reduced-motion:reduce)').matches){O.target.copy(T);C.position.copy(P);fly=null}else fly=[T,P]}
+for(const [name,l,t,p] of views){const b=document.createElement('button');b.textContent=name;b.onclick=()=>go(t,p);document.getElementById('nav').append(b);if(l){const d=document.createElement('div');d.className='p lb';d.textContent=name;document.body.append(d);labels.push([d,new THREE.Vector3(...l)])}}
+O.addEventListener('start',()=>fly=null);
+let showNames=true;
+const tog=(id,f)=>{const b=document.getElementById(id);b.onclick=()=>{const v=b.getAttribute('aria-pressed')!='true';b.setAttribute('aria-pressed',v);f(v)}};
+tog('night',sky);tog('snow',v=>{snow.visible=v;ground.material=mat(v?0xe9eef3:0x8fa27a)});tog('names',v=>showNames=v);
+const size=()=>{R.setSize(innerWidth,innerHeight);C.aspect=innerWidth/innerHeight;C.updateProjectionMatrix()};addEventListener('resize',size);size();
+go(views[0][2],views[0][3],true);
+const v=new THREE.Vector3();
+R.setAnimationLoop(()=>{if(fly){O.target.lerp(fly[0],.07);C.position.lerp(fly[1],.07);if(C.position.distanceTo(fly[1])<.5)fly=null}
+for(const c of cars){c[0].position.x+=c[1];if(c[0].position.x>290)c[0].position.x=-290;if(c[0].position.x<-290)c[0].position.x=290}
+if(snow.visible){for(let i=1;i<n*3;i+=3){pos[i]-=.12;if(pos[i]<0)pos[i]=120}fg.attributes.position.needsUpdate=true}
+O.update();R.render(S,C);
+for(const [d,p] of labels){v.copy(p).project(C);d.style.display=showNames&&v.z<1?'':'none';d.style.left=(v.x+1)*innerWidth/2+'px';d.style.top=(1-v.y)*innerHeight/2+'px'}});
+</script></body></html>
